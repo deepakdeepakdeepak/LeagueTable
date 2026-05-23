@@ -39,7 +39,7 @@ A modern sports league management system with automatic points calculation based
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
+git clone https://github.com/deepakdeepakdeepak/LeagueTable.git
 cd LeagueTable
 ```
 
