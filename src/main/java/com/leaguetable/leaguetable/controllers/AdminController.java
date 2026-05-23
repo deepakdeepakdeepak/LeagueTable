@@ -5,14 +5,13 @@ import com.leaguetable.leaguetable.models.Standings;
 import com.leaguetable.leaguetable.repository.LeagueRepository;
 import com.leaguetable.leaguetable.repository.StandingsRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@Controller
-@RequestMapping("/admin")
+@RestController
+@RequestMapping("/api/admin")
+@CrossOrigin(origins = "*")
 public class AdminController {
 
     @Autowired
@@ -21,60 +20,41 @@ public class AdminController {
     @Autowired
     private StandingsRepository standingsRepo;
 
-    // Admin Dashboard
-    @GetMapping("")
-    public String adminDashboard() {
-        return "admin";
-    }
-
-    // Create League Page
-    @GetMapping("/create-league")
-    public String createLeagueForm(Model model) {
-        model.addAttribute("league", new Leagues());
-        return "create-league";
+    // Get all leagues
+    @GetMapping("/leagues")
+    public List<Leagues> getAllLeagues() {
+        return leaguesRepo.findAll();
     }
 
     // Create a new league
     @PostMapping("/create-league")
-    public String createLeague(@ModelAttribute Leagues league, Model model) {
+    public Leagues createLeague(@RequestBody Leagues league) {
         if (leaguesRepo.existsById(league.getLeagueName())) {
-            model.addAttribute("error", "League already exists.");
-            return "create-league";
+            throw new RuntimeException("League already exists.");
         }
-        leaguesRepo.save(league);
-        return "redirect:/leagues";
+        return leaguesRepo.save(league);
     }
 
-    // Add Team Page
-    @GetMapping("/add-team")
-    public String addTeamForm(Model model) {
-        model.addAttribute("team", new Standings());
-        model.addAttribute("leagues", leaguesRepo.findAll()); // Fetch all leagues
-        return "add-team";
+    // Get all teams
+    @GetMapping("/teams")
+    public List<Standings> getAllTeams() {
+        return standingsRepo.findAll();
     }
-
 
     // Add a team to a league
     @PostMapping("/add-team")
-    public String addTeamToLeague(@RequestParam String leagueName, @ModelAttribute Standings team) {
-        Leagues league = leaguesRepo.findById(leagueName)
+    public Standings addTeamToLeague(@RequestBody AddTeamRequest request) {
+        Leagues league = leaguesRepo.findById(request.getLeagueName())
                 .orElseThrow(() -> new RuntimeException("League not found"));
 
+        Standings team = request.getTeam();
         team.setLeague(league);
-        standingsRepo.save(team);
-        return "redirect:/tables/" + leagueName;
+        return standingsRepo.save(team);
     }
 
-
-    // Update Team Page
-    @GetMapping("/update-team")
-    public String updateTeamForm(Model model) {
-        model.addAttribute("teams", standingsRepo.findAll()); // Fetch all teams
-        return "update-team";
-    }
-
-    @PostMapping("/update-team")
-    public String updateTeamStats(@RequestParam Long teamId, @ModelAttribute Standings updated) {
+    // Update team stats
+    @PutMapping("/update-team/{teamId}")
+    public Standings updateTeamStats(@PathVariable Long teamId, @RequestBody Standings updated) {
         Standings existing = standingsRepo.findById(teamId)
                 .orElseThrow(() -> new RuntimeException("Team not found"));
 
@@ -84,8 +64,41 @@ public class AdminController {
         existing.setLosses(updated.getLosses());
         existing.setDraws(updated.getDraws());
 
-        standingsRepo.save(existing);
-        return "redirect:/tables/" + existing.getLeague().getLeagueName();
+        return standingsRepo.save(existing);
+    }
+
+    // Delete a team
+    @DeleteMapping("/team/{teamId}")
+    public void deleteTeam(@PathVariable Long teamId) {
+        standingsRepo.deleteById(teamId);
+    }
+
+    // Delete a league
+    @DeleteMapping("/league/{leagueName}")
+    public void deleteLeague(@PathVariable String leagueName) {
+        leaguesRepo.deleteById(leagueName);
+    }
+
+    // DTO for add team request
+    public static class AddTeamRequest {
+        private String leagueName;
+        private Standings team;
+
+        public String getLeagueName() {
+            return leagueName;
+        }
+
+        public void setLeagueName(String leagueName) {
+            this.leagueName = leagueName;
+        }
+
+        public Standings getTeam() {
+            return team;
+        }
+
+        public void setTeam(Standings team) {
+            this.team = team;
+        }
     }
 
 }
